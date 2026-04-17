@@ -8,6 +8,7 @@ import '../../../shared/widgets/milo_painter.dart';
 import '../../../shared/widgets/gradient_button.dart';
 import '../../../shared/services/supabase_service.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../../shared/widgets/level_up_dialog.dart';
 import '../../voice_logging/widgets/parsed_chips_widget.dart';
 import '../../voice_logging/services/voice_parser_service.dart';
 import '../services/ocr_service.dart';
@@ -90,7 +91,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
         'log_method': 'receipt',
       };
       await SupabaseService.client.from('transactions').insert(json);
-      await SupabaseService.addXp(user.id, 10);
+      final newLevel = await SupabaseService.addXp(user.id, 10);
       await SupabaseService.updateStreak(user.id);
       await ref.read(profileProvider.notifier).refresh(user.id);
 
@@ -98,7 +99,11 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
         _saving = false;
         _saved = true;
       });
-      await Future.delayed(const Duration(milliseconds: 1500));
+
+      if (mounted && newLevel != null) {
+        await showLevelUpDialog(context, newLevel);
+      }
+      await Future.delayed(const Duration(milliseconds: 1000));
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       setState(() {
@@ -287,11 +292,19 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
     const thickness = 3.0;
     const offset = 12.0;
 
-    Widget bracket({required double top, required double left,
-        required bool flipH, required bool flipV}) {
+    Widget bracket({
+      double? top,
+      double? left,
+      double? right,
+      double? bottom,
+      required bool flipH,
+      required bool flipV,
+    }) {
       return Positioned(
         top: top,
         left: left,
+        right: right,
+        bottom: bottom,
         child: Transform.scale(
           scaleX: flipH ? -1 : 1,
           scaleY: flipV ? -1 : 1,
@@ -305,9 +318,9 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
 
     return [
       bracket(top: offset, left: offset, flipH: false, flipV: false),
-      bracket(top: offset, left: double.infinity - offset, flipH: true, flipV: false),
-      bracket(top: double.infinity - offset, left: offset, flipH: false, flipV: true),
-      bracket(top: double.infinity - offset, left: double.infinity - offset, flipH: true, flipV: true),
+      bracket(top: offset, right: offset, flipH: true, flipV: false),
+      bracket(bottom: offset, left: offset, flipH: false, flipV: true),
+      bracket(bottom: offset, right: offset, flipH: true, flipV: true),
     ];
   }
 }

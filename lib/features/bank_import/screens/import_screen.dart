@@ -8,6 +8,7 @@ import '../../../shared/widgets/milo_painter.dart';
 import '../../../shared/widgets/gradient_button.dart';
 import '../../../shared/services/supabase_service.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../../shared/widgets/level_up_dialog.dart';
 import '../services/csv_parser_service.dart';
 import '../services/pdf_parser_service.dart';
 
@@ -118,7 +119,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
 
       // 2 XP per transaction
       final xp = _parsedTransactions.length * 2;
-      await SupabaseService.addXp(user.id, xp);
+      final newLevel = await SupabaseService.addXp(user.id, xp);
       await ref.read(profileProvider.notifier).refresh(user.id);
 
       setState(() {
@@ -126,7 +127,10 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
         _imported = true;
       });
 
-      await Future.delayed(const Duration(milliseconds: 2000));
+      if (mounted && newLevel != null) {
+        await showLevelUpDialog(context, newLevel);
+      }
+      await Future.delayed(const Duration(milliseconds: 1500));
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       setState(() {

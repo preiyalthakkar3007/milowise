@@ -55,32 +55,38 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   int _currentIndex = 0;
 
-  final List<Widget> _screens = [
-    const HomeScreen(),
-    const TransactionsScreen(),
-    const SizedBox(), // placeholder for FAB
-    const InsightsScreen(),
-    const ProfileScreen(),
-  ];
+  // Map nav tab index → IndexedStack index (tab 2 is FAB, so we skip it)
+  int get _stackIndex {
+    switch (_currentIndex) {
+      case 0: return 0; // Home
+      case 1: return 1; // Transactions
+      case 3: return 2; // Insights
+      case 4: return 3; // Profile
+      default: return 0;
+    }
+  }
+
+  void switchToTab(int tabIndex) {
+    setState(() => _currentIndex = tabIndex);
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: IndexedStack(
-        index: _currentIndex == 2 ? 0 : _currentIndex,
+        index: _stackIndex,
         children: [
-          _screens[0],
-          _screens[1],
-          _screens[3],
-          _screens[4],
+          HomeScreen(onViewAllTransactions: () => switchToTab(1)),
+          const TransactionsScreen(),
+          const InsightsScreen(),
+          const ProfileScreen(),
         ],
       ),
       bottomNavigationBar: MiloBottomNavBar(
         currentIndex: _currentIndex,
         onTap: (index) {
           if (index == 2) {
-            // Open voice screen
             Navigator.of(context).push(
               _fadeRoute(const VoiceScreen()),
             ).then((saved) {

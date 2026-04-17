@@ -117,12 +117,14 @@ class SupabaseService {
 
   // ─── GAMIFICATION ────────────────────────────────────────────────────────────
 
-  static Future<void> addXp(String userId, int xpAmount) async {
+  /// Returns the new level if a level-up occurred, otherwise null.
+  static Future<int?> addXp(String userId, int xpAmount) async {
     final profile = await getProfile(userId);
-    if (profile == null) return;
+    if (profile == null) return null;
     final newXp = profile.xp + xpAmount;
     final newLevel = (newXp ~/ 500) + 1;
     await updateProfile(userId, {'xp': newXp, 'level': newLevel});
+    return newLevel > profile.level ? newLevel : null;
   }
 
   static Future<void> updateStreak(String userId) async {

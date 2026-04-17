@@ -9,6 +9,7 @@ import '../../../shared/services/supabase_service.dart';
 import '../../../shared/models/transaction_model.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../services/voice_parser_service.dart';
+import '../../../shared/widgets/level_up_dialog.dart';
 import '../widgets/waveform_widget.dart';
 import '../widgets/parsed_chips_widget.dart';
 
@@ -101,7 +102,7 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
       json.remove('created_at');
 
       await SupabaseService.client.from('transactions').insert(json);
-      await SupabaseService.addXp(user.id, 10);
+      final newLevel = await SupabaseService.addXp(user.id, 10);
       await SupabaseService.updateStreak(user.id);
       await ref.read(profileProvider.notifier).refresh(user.id);
 
@@ -110,7 +111,10 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
         _saved = true;
       });
 
-      await Future.delayed(const Duration(milliseconds: 1500));
+      if (mounted && newLevel != null) {
+        await showLevelUpDialog(context, newLevel);
+      }
+      await Future.delayed(const Duration(milliseconds: 1000));
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       setState(() {

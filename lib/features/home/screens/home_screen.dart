@@ -23,7 +23,9 @@ const List<String> _challengeTemplates = [
 ];
 
 class HomeScreen extends ConsumerStatefulWidget {
-  const HomeScreen({super.key});
+  final VoidCallback? onViewAllTransactions;
+
+  const HomeScreen({super.key, this.onViewAllTransactions});
 
   @override
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
@@ -220,9 +222,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           // Recent transactions
                           RecentTransactionsWidget(
                             transactions: _recentTransactions,
-                            onViewAll: () {
-                              // Navigate to transactions — handled by parent nav
-                            },
+                            onViewAll: widget.onViewAllTransactions,
                           ),
                           const SizedBox(height: 100),
                         ],
