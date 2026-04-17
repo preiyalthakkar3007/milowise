@@ -22,7 +22,10 @@
       "Bash(sdkmanager.bat --licenses)",
       "Bash(export ANDROID_HOME=\"$SDK_DIR\")",
       "Bash(export PATH=\"$SDK_DIR/cmdline-tools/latest/bin:$PATH\")",
-      "Bash(flutter config *)"
+      "Bash(flutter config *)",
+      "Bash(tail -f \"C:\\\\\\\\Users\\\\\\\\preiy\\\\\\\\AppData\\\\\\\\Local\\\\\\\\Temp\\\\\\\\claude\\\\\\\\C--Users-preiy-Projects-milowise\\\\\\\\f444b799-82c9-492d-ae51-102643c5eb33\\\\\\\\tasks\\\\\\\\bprux1o0v.output\")",
+      "Bash(cat *)",
+      "Bash(test -s \"C:\\\\\\\\Users\\\\\\\\preiy\\\\\\\\AppData\\\\\\\\Local\\\\\\\\Temp\\\\\\\\claude\\\\\\\\C--Users-preiy-Projects-milowise\\\\\\\\f444b799-82c9-492d-ae51-102643c5eb33\\\\\\\\tasks\\\\\\\\bprux1o0v.output\")"
     ]
   }
 }
