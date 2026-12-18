@@ -130,6 +130,14 @@ class SupabaseService {
     return XpResult.fromJson(rows.first as Map<String, dynamic>);
   }
 
+  static Future<int> countCompletedChallenges() async {
+    final rows = await client
+        .from('xp_events')
+        .select('id')
+        .eq('reason', 'challenge') as List<dynamic>;
+    return rows.length;
+  }
+
   // ─── SAVER LEAGUE ────────────────────────────────────────────────────────────
 
   static Future<String> joinLeague() async =>

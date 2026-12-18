@@ -24,14 +24,19 @@ const List<_SkinData> _skins = [
   _SkinData(id: 0, name: 'Classic Milo', unlockCondition: 'Always unlocked', unlockKey: 'default'),
   _SkinData(id: 1, name: 'Astro Milo', unlockCondition: 'Reach Level 10', unlockKey: 'level10'),
   _SkinData(id: 2, name: 'Chef Milo', unlockCondition: '30-day streak', unlockKey: 'streak30'),
-  _SkinData(id: 3, name: 'Ninja Milo', unlockCondition: 'Save \$1,000 in a month', unlockKey: 'save1000'),
+  _SkinData(id: 3, name: 'Ninja Milo', unlockCondition: 'Complete 10 daily challenges', unlockKey: 'challenges10'),
 ];
+
+final _completedChallengesProvider = FutureProvider.autoDispose<int>(
+  (ref) => SupabaseService.countCompletedChallenges(),
+);
 
 class WardrobeScreen extends ConsumerWidget {
   const WardrobeScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final challengesDone = ref.watch(_completedChallengesProvider).valueOrNull ?? 0;
     final profileAsync = ref.watch(profileProvider);
     final profile = profileAsync.valueOrNull;
     final currentLevel = profile?.level ?? 1;
@@ -43,7 +48,7 @@ class WardrobeScreen extends ConsumerWidget {
         case 0: return true;
         case 1: return currentLevel >= 10;
         case 2: return currentStreak >= 30;
-        case 3: return false; // Would check monthly savings
+        case 3: return challengesDone >= 10;
         default: return false;
       }
     }
@@ -53,7 +58,7 @@ class WardrobeScreen extends ConsumerWidget {
         case 0: return 1.0;
         case 1: return (currentLevel / 10).clamp(0.0, 1.0);
         case 2: return (currentStreak / 30).clamp(0.0, 1.0);
-        case 3: return 0.0; // Would calculate monthly savings
+        case 3: return (challengesDone / 10).clamp(0.0, 1.0);
         default: return 0.0;
       }
     }
