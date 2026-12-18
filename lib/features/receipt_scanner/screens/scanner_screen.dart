@@ -1,32 +1,28 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../shared/widgets/milo_painter.dart';
 import '../../../shared/widgets/gradient_button.dart';
-import '../../../shared/services/supabase_service.dart';
-import '../../auth/providers/auth_provider.dart';
-import '../../../shared/widgets/level_up_dialog.dart';
+import '../../bank_import/services/csv_parser_service.dart';
+import '../../transactions/screens/add_expense_screen.dart';
 import '../../voice_logging/widgets/parsed_chips_widget.dart';
 import '../../voice_logging/services/voice_parser_service.dart';
 import '../services/ocr_service.dart';
 
-class ScannerScreen extends ConsumerStatefulWidget {
+class ScannerScreen extends StatefulWidget {
   const ScannerScreen({super.key});
 
   @override
-  ConsumerState<ScannerScreen> createState() => _ScannerScreenState();
+  State<ScannerScreen> createState() => _ScannerScreenState();
 }
 
-class _ScannerScreenState extends ConsumerState<ScannerScreen>
+class _ScannerScreenState extends State<ScannerScreen>
     with SingleTickerProviderStateMixin {
   File? _imageFile;
   OcrResult? _ocrResult;
   bool _processing = false;
-  bool _saving = false;
-  bool _saved = false;
   String? _error;
   late AnimationController _scanController;
   late Animation<double> _scanAnimation;
@@ -75,42 +71,24 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
     }
   }
 
-  Future<void> _save() async {
-    if (_ocrResult == null || _ocrResult!.amount == null) return;
-    final user = SupabaseService.currentUser;
-    if (user == null) return;
-
-    setState(() => _saving = true);
-    try {
-      final json = {
-        'user_id': user.id,
-        'amount': _ocrResult!.amount,
-        'category': 'Other',
-        'merchant': _ocrResult!.merchant ?? 'Receipt',
-        'date': (_ocrResult!.date ?? DateTime.now()).toIso8601String().split('T')[0],
-        'log_method': 'receipt',
-      };
-      await SupabaseService.client.from('transactions').insert(json);
-      final xp = await SupabaseService.tryAwardXp(XpReason.log);
-      await ref.read(profileProvider.notifier).refresh(user.id);
-      if (!mounted) return;
-
-      setState(() {
-        _saving = false;
-        _saved = true;
-      });
-
-      if (xp != null && xp.leveledUp) {
-        await showLevelUpDialog(context, xp.level);
-      }
-      await Future.delayed(const Duration(milliseconds: 1000));
-      if (mounted) Navigator.of(context).pop(true);
-    } catch (e) {
-      setState(() {
-        _saving = false;
-        _error = 'Failed to save: $e';
-      });
-    }
+  Future<void> _review() async {
+    final result = _ocrResult;
+    if (result == null) return;
+    final merchant = result.merchant;
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => AddExpenseScreen(
+          draft: ExpenseDraft(
+            amount: result.amount,
+            merchant: merchant,
+            category: merchant != null ? CsvParserService.guessCategory(merchant) : null,
+            date: result.date,
+            logMethod: 'receipt',
+          ),
+        ),
+      ),
+    );
+    if (saved == true && mounted) Navigator.of(context).pop(true);
   }
 
   @override
@@ -213,28 +191,26 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
             const SizedBox(height: 20),
 
             // Action buttons
-            if (!_saved) ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: _ActionButton(
-                      label: 'Camera',
-                      icon: Icons.camera_alt,
-                      onTap: () => _pickImage(ImageSource.camera),
-                    ),
+            Row(
+              children: [
+                Expanded(
+                  child: _ActionButton(
+                    label: 'Camera',
+                    icon: Icons.camera_alt,
+                    onTap: () => _pickImage(ImageSource.camera),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _ActionButton(
-                      label: 'Gallery',
-                      icon: Icons.photo_library,
-                      onTap: () => _pickImage(ImageSource.gallery),
-                    ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _ActionButton(
+                    label: 'Gallery',
+                    icon: Icons.photo_library,
+                    onTap: () => _pickImage(ImageSource.gallery),
                   ),
-                ],
-              ),
-              const SizedBox(height: 20),
-            ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
 
             // OCR Results
             if (_ocrResult != null) ...[
@@ -242,7 +218,9 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
                 parsed: ParsedTransaction(
                   amount: _ocrResult!.amount,
                   merchant: _ocrResult!.merchant,
-                  category: 'Other',
+                  category: _ocrResult!.merchant != null
+                      ? CsvParserService.guessCategory(_ocrResult!.merchant!)
+                      : 'Other',
                   rawText: _ocrResult!.rawText,
                 ),
               ),
@@ -261,25 +239,18 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
 
             // Milo reaction
             if (_ocrResult != null) ...[
-              MiloWidget(
-                size: 90,
-                mood: _saved ? MiloMood.excited : MiloMood.happy,
-              ),
+              const MiloWidget(size: 90, mood: MiloMood.happy),
               const SizedBox(height: 8),
               MiloSpeechBubble(
-                message: _saved ? 'Receipt logged! +10 XP 🎉' : 'Got your receipt! 📷',
+                message: _ocrResult!.amount != null
+                    ? 'Got your receipt! 📷'
+                    : "Couldn't find the total, but you can type it in.",
               ),
               const SizedBox(height: 20),
             ],
 
-            // Save button
-            if (_ocrResult != null && _ocrResult!.amount != null && !_saved)
-              _saving
-                  ? const CircularProgressIndicator(color: AppColors.primary)
-                  : GradientButton(
-                      label: 'Save  +10 XP',
-                      onPressed: _save,
-                    ),
+            if (_ocrResult != null)
+              GradientButton(label: 'Review and save', onPressed: _review),
           ],
         ),
       ),
