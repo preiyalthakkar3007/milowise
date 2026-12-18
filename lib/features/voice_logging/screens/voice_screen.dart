@@ -9,6 +9,7 @@ import '../../../shared/services/supabase_service.dart';
 import '../../../shared/models/transaction_model.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../services/voice_parser_service.dart';
+import '../../transactions/screens/add_expense_screen.dart';
 import '../../../shared/widgets/level_up_dialog.dart';
 import '../widgets/waveform_widget.dart';
 import '../widgets/parsed_chips_widget.dart';
@@ -37,15 +38,38 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
   }
 
   Future<void> _initSpeech() async {
-    _speechAvailable = await _speech.initialize(
-      onError: (error) => setState(() => _error = error.errorMsg),
+    final available = await _speech.initialize(
+      onError: (error) {
+        if (!mounted) return;
+        setState(() {
+          _isListening = false;
+          _error = _friendlySpeechError(error.errorMsg);
+        });
+      },
       onStatus: (status) {
+        if (!mounted) return;
         if (status == 'done' || status == 'notListening') {
           setState(() => _isListening = false);
         }
       },
     );
-    setState(() {});
+    if (mounted) setState(() => _speechAvailable = available);
+  }
+
+  String _friendlySpeechError(String code) {
+    switch (code) {
+      case 'error_no_match':
+      case 'error_speech_timeout':
+        return "Didn't catch that. Try again a little closer to the mic.";
+      case 'error_network':
+      case 'error_network_timeout':
+        return 'Voice needs a connection right now. You can type it in instead.';
+      case 'error_permission':
+      case 'error_insufficient_permissions':
+        return 'Milo needs microphone access. You can allow it in Settings.';
+      default:
+        return 'Something went wrong with voice. Give it another go.';
+    }
   }
 
   Future<void> _toggleListening() async {
@@ -53,8 +77,12 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
       await _speech.stop();
       setState(() => _isListening = false);
     } else {
+      // Ask again in case mic access was turned on since the screen opened
+      if (!_speechAvailable) await _initSpeech();
+      if (!mounted) return;
       if (!_speechAvailable) {
-        setState(() => _error = 'Speech recognition not available');
+        setState(() => _error =
+            "Voice isn't available on this device, or mic access is off. You can type it in instead.");
         return;
       }
       setState(() {
@@ -65,6 +93,7 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
       });
       await _speech.listen(
         onResult: (result) {
+          if (!mounted) return;
           setState(() {
             _transcript = result.recognizedWords;
             if (result.finalResult && _transcript.isNotEmpty) {
@@ -122,6 +151,26 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
         _error = 'Failed to save: $e';
       });
     }
+  }
+
+  Future<void> _editDetails() async {
+    final parsed = _parsed;
+    if (parsed == null) return;
+    await _speech.stop();
+    if (!mounted) return;
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => AddExpenseScreen(
+          draft: ExpenseDraft(
+            amount: parsed.amount,
+            merchant: parsed.merchant,
+            category: parsed.category,
+            logMethod: 'voice',
+          ),
+        ),
+      ),
+    );
+    if (saved == true && mounted) Navigator.of(context).pop(true);
   }
 
   @override
@@ -277,6 +326,18 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
                       label: 'Save  +10 XP',
                       onPressed: _save,
                     ),
+
+            // Let people fix a bad guess, or type it when no amount was heard
+            if (_parsed != null && !_saved && !_saving)
+              TextButton(
+                onPressed: _editDetails,
+                child: Text(
+                  _parsed!.amount == null
+                      ? "Didn't catch an amount. Type it instead"
+                      : 'Edit details',
+                  style: GoogleFonts.inter(color: AppColors.textSecondary),
+                ),
+              ),
           ],
         ),
       ),

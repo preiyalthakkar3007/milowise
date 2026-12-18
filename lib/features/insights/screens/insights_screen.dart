@@ -7,6 +7,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../shared/services/supabase_service.dart';
 import '../../../shared/models/transaction_model.dart';
+import '../../../shared/providers/refresh_providers.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../widgets/persona_card_widget.dart';
 import '../widgets/insight_tile_widget.dart';
@@ -89,6 +90,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(transactionsVersionProvider, (_, __) => _load());
     final profile = ref.watch(profileProvider).valueOrNull;
 
     return Scaffold(

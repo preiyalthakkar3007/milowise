@@ -1,20 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/date_formatter.dart';
 import '../../../shared/services/supabase_service.dart';
 import '../../../shared/models/transaction_model.dart';
+import '../../../shared/providers/refresh_providers.dart';
 import '../widgets/transaction_tile.dart';
 
-class TransactionsScreen extends StatefulWidget {
+class TransactionsScreen extends ConsumerStatefulWidget {
   const TransactionsScreen({super.key});
 
   @override
-  State<TransactionsScreen> createState() => _TransactionsScreenState();
+  ConsumerState<TransactionsScreen> createState() => _TransactionsScreenState();
 }
 
-class _TransactionsScreenState extends State<TransactionsScreen> {
+class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   List<TransactionModel> _transactions = [];
   List<TransactionModel> _filtered = [];
   bool _loading = true;
@@ -76,6 +78,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       if (!mounted) return;
       setState(() => _transactions.removeWhere((tx) => tx.id == t.id));
       _applyFilters();
+      ref.notifyTransactionsChanged();
     } catch (_) {
       messenger.showSnackBar(
         const SnackBar(content: Text("Couldn't delete that one. Try again.")),
@@ -156,7 +159,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       'category': selectedCategory,
                     });
                     navigator.pop();
-                    await _load();
+                    ref.notifyTransactionsChanged();
                   } catch (_) {
                     messenger.showSnackBar(
                       const SnackBar(content: Text("Couldn't save changes. Try again.")),
@@ -190,6 +193,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(transactionsVersionProvider, (_, __) => _load());
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
