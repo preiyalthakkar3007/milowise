@@ -70,9 +70,17 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   }
 
   Future<void> _delete(TransactionModel t) async {
-    await SupabaseService.deleteTransaction(t.id);
-    setState(() => _transactions.removeWhere((tx) => tx.id == t.id));
-    _applyFilters();
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await SupabaseService.deleteTransaction(t.id);
+      if (!mounted) return;
+      setState(() => _transactions.removeWhere((tx) => tx.id == t.id));
+      _applyFilters();
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text("Couldn't delete that one. Try again.")),
+      );
+    }
   }
 
   void _showEditSheet(TransactionModel t) {
@@ -138,14 +146,22 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               ElevatedButton(
                 onPressed: () async {
                   final amount = double.tryParse(amountController.text);
-                  if (amount == null) return;
-                  await SupabaseService.updateTransaction(t.id, {
-                    'amount': amount,
-                    'merchant': merchantController.text.trim(),
-                    'category': selectedCategory,
-                  });
-                  Navigator.of(ctx).pop();
-                  await _load();
+                  if (amount == null || amount <= 0) return;
+                  final navigator = Navigator.of(ctx);
+                  final messenger = ScaffoldMessenger.of(context);
+                  try {
+                    await SupabaseService.updateTransaction(t.id, {
+                      'amount': amount,
+                      'merchant': merchantController.text.trim(),
+                      'category': selectedCategory,
+                    });
+                    navigator.pop();
+                    await _load();
+                  } catch (_) {
+                    messenger.showSnackBar(
+                      const SnackBar(content: Text("Couldn't save changes. Try again.")),
+                    );
+                  }
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
