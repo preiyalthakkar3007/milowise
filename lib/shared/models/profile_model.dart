@@ -7,6 +7,8 @@ class ProfileModel {
   final int streak;
   final DateTime? lastLogDate;
   final double? monthlyBudget;
+  final String? leagueName;
+  final bool leagueOptIn;
   final DateTime createdAt;
 
   const ProfileModel({
@@ -18,6 +20,8 @@ class ProfileModel {
     this.streak = 0,
     this.lastLogDate,
     this.monthlyBudget,
+    this.leagueName,
+    this.leagueOptIn = false,
     required this.createdAt,
   });
 
@@ -33,6 +37,8 @@ class ProfileModel {
           ? DateTime.parse(json['last_log_date'] as String)
           : null,
       monthlyBudget: (json['monthly_budget'] as num?)?.toDouble(),
+      leagueName: json['league_name'] as String?,
+      leagueOptIn: json['league_opt_in'] as bool? ?? false,
       createdAt: DateTime.parse(json['created_at'] as String),
     );
   }
@@ -58,6 +64,8 @@ class ProfileModel {
     int? streak,
     DateTime? lastLogDate,
     double? monthlyBudget,
+    String? leagueName,
+    bool? leagueOptIn,
     DateTime? createdAt,
   }) {
     return ProfileModel(
@@ -69,6 +77,8 @@ class ProfileModel {
       streak: streak ?? this.streak,
       lastLogDate: lastLogDate ?? this.lastLogDate,
       monthlyBudget: monthlyBudget ?? this.monthlyBudget,
+      leagueName: leagueName ?? this.leagueName,
+      leagueOptIn: leagueOptIn ?? this.leagueOptIn,
       createdAt: createdAt ?? this.createdAt,
     );
   }
