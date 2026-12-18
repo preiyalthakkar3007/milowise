@@ -16,7 +16,11 @@ class ParsedTransaction {
 
 class VoiceParserService {
   static ParsedTransaction parse(String text) {
-    final lower = text.toLowerCase().trim();
+    // "1,200" -> "1200" so the amount patterns see the whole number
+    final lower = text
+        .toLowerCase()
+        .trim()
+        .replaceAllMapped(RegExp(r'(\d),(\d{3})'), (m) => '${m[1]}${m[2]}');
 
     // Extract amount
     double? amount;
@@ -26,6 +30,8 @@ class VoiceParserService {
       RegExp(r'spent\s+(\d+(?:\.\d{1,2})?)'),
       RegExp(r'paid\s+(\d+(?:\.\d{1,2})?)'),
       RegExp(r'(\d+(?:\.\d{1,2})?)\s*bucks?'),
+      // Last resort: any number at all, e.g. "coffee 5"
+      RegExp(r'\b(\d+(?:\.\d{1,2})?)\b'),
     ];
 
     for (final pattern in amountPatterns) {
