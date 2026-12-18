@@ -106,11 +106,26 @@ class SupabaseService {
   /// Awards XP on the server. Amounts and daily caps live in the award_xp
   /// SQL function, so the app only says what happened.
   static Future<XpResult> awardXp(XpReason reason, {int count = 1}) async {
-    final today = DateTime.now().toIso8601String().split('T')[0];
     final rows = await client.rpc('award_xp', params: {
       'p_reason': reason.key,
       'p_count': count,
-      'p_local_date': today,
+      'p_local_date': _today,
+    }) as List<dynamic>;
+    return XpResult.fromJson(rows.first as Map<String, dynamic>);
+  }
+
+  static String get _today => DateTime.now().toIso8601String().split('T')[0];
+
+  static Future<DailyChallenge> getDailyChallenge() async {
+    final rows = await client.rpc('get_daily_challenge', params: {
+      'p_local_date': _today,
+    }) as List<dynamic>;
+    return DailyChallenge.fromJson(rows.first as Map<String, dynamic>);
+  }
+
+  static Future<XpResult> claimDailyChallenge() async {
+    final rows = await client.rpc('claim_daily_challenge', params: {
+      'p_local_date': _today,
     }) as List<dynamic>;
     return XpResult.fromJson(rows.first as Map<String, dynamic>);
   }
@@ -154,4 +169,42 @@ class XpResult {
         streak: json['streak'] as int,
         leveledUp: json['leveled_up'] as bool,
       );
+}
+
+class DailyChallenge {
+  final String key;
+  final bool completed;
+  final bool claimed;
+  final int reward;
+
+  const DailyChallenge({
+    required this.key,
+    required this.completed,
+    required this.claimed,
+    required this.reward,
+  });
+
+  factory DailyChallenge.fromJson(Map<String, dynamic> json) => DailyChallenge(
+        key: json['challenge'] as String,
+        completed: json['completed'] as bool,
+        claimed: json['claimed'] as bool,
+        reward: json['reward'] as int,
+      );
+
+  String get description {
+    switch (key) {
+      case 'log_3':
+        return 'Log 3 expenses today';
+      case 'voice':
+        return 'Log an expense by voice';
+      case 'receipt':
+        return 'Scan a receipt';
+      case 'note':
+        return "Add a note to one of today's expenses";
+      case 'two_categories':
+        return 'Log expenses in 2 different categories';
+      default:
+        return 'Log an expense today';
+    }
+  }
 }

@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../shared/services/supabase_service.dart';
 import '../../../shared/models/transaction_model.dart';
 import '../../../shared/providers/refresh_providers.dart';
 import '../../../shared/widgets/budget_dialog.dart';
+import '../../../shared/widgets/level_up_dialog.dart';
 import '../../../features/auth/providers/auth_provider.dart';
 import '../widgets/milo_widget.dart';
 import '../widgets/spend_card.dart';
@@ -15,14 +15,6 @@ import '../widgets/daily_challenge_widget.dart';
 import '../widgets/recent_transactions_widget.dart';
 import '../../gamification/widgets/xp_bar_widget.dart';
 import '../../gamification/widgets/streak_badge_widget.dart';
-
-const List<String> _challengeTemplates = [
-  'Log 3 expenses today',
-  'Stay under your food budget',
-  'Log an expense using voice',
-  'Review your weekly spending',
-  'Set a budget for one category',
-];
 
 class HomeScreen extends ConsumerStatefulWidget {
   final VoidCallback? onViewAllTransactions;
@@ -39,28 +31,36 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   double _lastMonthTotal = 0;
   List<double> _sparklineData = [];
   bool _loading = true;
-  String _dailyChallenge = 'Log 3 expenses today';
+  DailyChallenge? _challenge;
 
   @override
   void initState() {
     super.initState();
     _loadData();
-    _loadDailyChallenge();
   }
 
-  Future<void> _loadDailyChallenge() async {
-    final prefs = await SharedPreferences.getInstance();
-    final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
-    final savedDate = prefs.getString('challenge_date');
-    if (savedDate != today) {
-      final idx = DateTime.now().day % _challengeTemplates.length;
-      await prefs.setString('challenge_date', today);
-      await prefs.setString('challenge_text', _challengeTemplates[idx]);
-    }
-    if (mounted) {
-      setState(() {
-        _dailyChallenge = prefs.getString('challenge_text') ?? _challengeTemplates[0];
-      });
+  /// Checks today's challenge and collects the XP as soon as it's done.
+  Future<void> _loadChallenge() async {
+    try {
+      var challenge = await SupabaseService.getDailyChallenge();
+      if (challenge.completed && !challenge.claimed) {
+        final xp = await SupabaseService.claimDailyChallenge();
+        challenge = DailyChallenge(
+          key: challenge.key,
+          completed: true,
+          claimed: true,
+          reward: challenge.reward,
+        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Daily challenge done! +${challenge.reward} XP')),
+          );
+          if (xp.leveledUp) await showLevelUpDialog(context, xp.level);
+        }
+      }
+      if (mounted) setState(() => _challenge = challenge);
+    } catch (_) {
+      // Leave the card hidden if this fails
     }
   }
 
@@ -105,11 +105,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
       // Daily check-in XP. The server only pays this out once per day, so
       // pull-to-refresh can't farm it.
-      try {
-        await SupabaseService.awardXp(XpReason.dailyOpen);
-      } catch (_) {
-        // Not worth blocking the home screen over.
-      }
+      await SupabaseService.tryAwardXp(XpReason.dailyOpen);
+      await _loadChallenge();
       await ref.read(profileProvider.notifier).loadProfile(user.id);
 
       if (mounted) {
@@ -209,7 +206,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ),
 
                           // Daily challenge
-                          DailyChallengeWidget(challenge: _dailyChallenge),
+                          if (_challenge != null)
+                            DailyChallengeWidget(
+                              challenge: _challenge!.description,
+                              xpReward: _challenge!.reward,
+                              completed: _challenge!.completed,
+                            ),
 
                           const SizedBox(height: 8),
 
