@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../shared/services/reminder_service.dart';
 import '../../../shared/services/supabase_service.dart';
 import '../../auth/providers/auth_provider.dart';
 
@@ -131,15 +132,7 @@ class ProfileScreen extends ConsumerWidget {
           _SettingsSection(
             title: 'Account',
             children: [
-              _SettingsTile(
-                icon: Icons.notifications_outlined,
-                label: 'Notifications',
-                trailing: Switch(
-                  value: true,
-                  activeThumbColor: AppColors.primary,
-                  onChanged: (_) {},
-                ),
-              ),
+              const _ReminderTiles(),
               _SettingsTile(
                 icon: Icons.security_outlined,
                 label: 'Privacy & Security',
@@ -315,6 +308,85 @@ class _SettingsTile extends StatelessWidget {
       trailing: trailing ?? (onTap != null
           ? const Icon(Icons.chevron_right, color: AppColors.textSecondary, size: 18)
           : null),
+    );
+  }
+}
+
+class _ReminderTiles extends StatefulWidget {
+  const _ReminderTiles();
+
+  @override
+  State<_ReminderTiles> createState() => _ReminderTilesState();
+}
+
+class _ReminderTilesState extends State<_ReminderTiles> {
+  bool _enabled = false;
+  TimeOfDay _time = ReminderService.defaultTime;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final enabled = await ReminderService.isEnabled();
+    final time = await ReminderService.time();
+    if (mounted) {
+      setState(() {
+        _enabled = enabled;
+        _time = time;
+      });
+    }
+  }
+
+  Future<void> _toggle(bool on) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (on) {
+      final ok = await ReminderService.enable(at: _time);
+      if (!ok) {
+        messenger.showSnackBar(const SnackBar(
+          content: Text('Notifications are off for Milowise. You can turn them on in Settings.'),
+        ));
+        return;
+      }
+    } else {
+      await ReminderService.disable();
+    }
+    if (mounted) setState(() => _enabled = on);
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(context: context, initialTime: _time);
+    if (picked == null) return;
+    await ReminderService.setTime(picked);
+    if (mounted) setState(() => _time = picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        _SettingsTile(
+          icon: Icons.notifications_outlined,
+          label: 'Daily reminder',
+          trailing: Switch(
+            value: _enabled,
+            activeThumbColor: AppColors.primary,
+            onChanged: _toggle,
+          ),
+        ),
+        if (_enabled)
+          _SettingsTile(
+            icon: Icons.schedule,
+            label: 'Remind me at',
+            trailing: Text(
+              _time.format(context),
+              style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+            ),
+            onTap: _pickTime,
+          ),
+      ],
     );
   }
 }
