@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../shared/services/supabase_service.dart';
 import '../../../shared/models/transaction_model.dart';
+import '../../../shared/providers/refresh_providers.dart';
 import '../../../features/auth/providers/auth_provider.dart';
 import '../widgets/milo_widget.dart';
 import '../widgets/spend_card.dart';
@@ -126,6 +127,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(transactionsVersionProvider, (_, __) => _loadData());
     final profileAsync = ref.watch(profileProvider);
     final profile = profileAsync.valueOrNull;
 
