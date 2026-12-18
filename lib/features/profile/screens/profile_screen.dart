@@ -45,8 +45,8 @@ class ProfileScreen extends ConsumerWidget {
                 Container(
                   width: 80,
                   height: 80,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
                       colors: [AppColors.primary, AppColors.accent],
                     ),
                     shape: BoxShape.circle,
@@ -125,7 +125,7 @@ class ProfileScreen extends ConsumerWidget {
                 label: 'Notifications',
                 trailing: Switch(
                   value: true,
-                  activeColor: AppColors.primary,
+                  activeThumbColor: AppColors.primary,
                   onChanged: (_) {},
                 ),
               ),
@@ -137,13 +137,13 @@ class ProfileScreen extends ConsumerWidget {
             ],
           ),
 
-          _SettingsSection(
+          const _SettingsSection(
             title: 'About',
             children: [
               _SettingsTile(
                 icon: Icons.info_outline,
                 label: 'App Version',
-                trailing: const Text('1.0.0', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                trailing: Text('1.0.0', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
               ),
             ],
           ),

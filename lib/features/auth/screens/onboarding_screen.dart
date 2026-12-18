@@ -284,7 +284,7 @@ class _OnboardingPage3State extends State<_OnboardingPage3>
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('Level 3', style: TextStyle(
+                      const Text('Level 3', style: TextStyle(
                         color: AppColors.xpGold,
                         fontWeight: FontWeight.bold,
                       )),

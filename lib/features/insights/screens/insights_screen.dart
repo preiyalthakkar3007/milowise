@@ -136,7 +136,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                               icon: '🔥',
                             ),
                             const SizedBox(width: 8),
-                            _StatChip(
+                            const _StatChip(
                               label: 'Savers',
                               value: 'Top 8%',
                               icon: '🏆',
@@ -203,7 +203,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
   List<Widget> _buildInsights() {
     if (_transactions.isEmpty) {
       return [
-        InsightTileWidget(
+        const InsightTileWidget(
           title: 'Getting started',
           value: 'Log your first expense!',
           description: 'Tap the mic button to voice-log a transaction.',

@@ -188,7 +188,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
                           right: 0,
                           child: Container(
                             height: 2,
-                            decoration: BoxDecoration(
+                            decoration: const BoxDecoration(
                               gradient: LinearGradient(
                                 colors: [
                                   Colors.transparent,
@@ -308,8 +308,8 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
         child: Transform.scale(
           scaleX: flipH ? -1 : 1,
           scaleY: flipV ? -1 : 1,
-          child: CustomPaint(
-            size: const Size(size, size),
+          child: const CustomPaint(
+            size: Size(size, size),
             painter: _BracketPainter(color: color, thickness: thickness),
           ),
         ),
