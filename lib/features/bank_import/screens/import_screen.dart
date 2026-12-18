@@ -117,18 +117,20 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
 
       await SupabaseService.bulkInsertTransactions(rows);
 
-      // 2 XP per transaction
-      final xp = _parsedTransactions.length * 2;
-      final newLevel = await SupabaseService.addXp(user.id, xp);
+      final xp = await SupabaseService.tryAwardXp(
+        XpReason.import,
+        count: _parsedTransactions.length,
+      );
       await ref.read(profileProvider.notifier).refresh(user.id);
+      if (!mounted) return;
 
       setState(() {
         _importing = false;
         _imported = true;
       });
 
-      if (mounted && newLevel != null) {
-        await showLevelUpDialog(context, newLevel);
+      if (xp != null && xp.leveledUp) {
+        await showLevelUpDialog(context, xp.level);
       }
       await Future.delayed(const Duration(milliseconds: 1500));
       if (mounted) Navigator.of(context).pop(true);

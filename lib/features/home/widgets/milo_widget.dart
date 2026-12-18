@@ -28,7 +28,7 @@ class HomeMiloWidget extends StatelessWidget {
     if (budgetUsedPercent >= 0.8) {
       return "Food budget is getting full! ⚠️";
     }
-    final streak = profile?.streak ?? 0;
+    final streak = profile?.activeStreak ?? 0;
     if (streak >= 7) return "$streak day streak! Keep going! 🔥";
     return "Hey! You're doing great this month 🐾";
   }

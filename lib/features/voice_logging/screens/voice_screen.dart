@@ -102,17 +102,17 @@ class _VoiceScreenState extends ConsumerState<VoiceScreen> {
       json.remove('created_at');
 
       await SupabaseService.client.from('transactions').insert(json);
-      final newLevel = await SupabaseService.addXp(user.id, 10);
-      await SupabaseService.updateStreak(user.id);
+      final xp = await SupabaseService.tryAwardXp(XpReason.log);
       await ref.read(profileProvider.notifier).refresh(user.id);
+      if (!mounted) return;
 
       setState(() {
         _saving = false;
         _saved = true;
       });
 
-      if (mounted && newLevel != null) {
-        await showLevelUpDialog(context, newLevel);
+      if (xp != null && xp.leveledUp) {
+        await showLevelUpDialog(context, xp.level);
       }
       await Future.delayed(const Duration(milliseconds: 1000));
       if (mounted) Navigator.of(context).pop(true);
