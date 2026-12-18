@@ -1,3 +1,5 @@
+import '../../../core/utils/category_guesser.dart';
+
 class ParsedTransaction {
   final double? amount;
   final String? merchant;
@@ -13,82 +15,6 @@ class ParsedTransaction {
 }
 
 class VoiceParserService {
-  static const Map<String, String> _categoryKeywords = {
-    // Food
-    'coffee': 'Food',
-    'starbucks': 'Food',
-    'mcdonalds': 'Food',
-    'mcdonald': 'Food',
-    'burger': 'Food',
-    'pizza': 'Food',
-    'chipotle': 'Food',
-    'subway': 'Food',
-    'lunch': 'Food',
-    'dinner': 'Food',
-    'breakfast': 'Food',
-    'food': 'Food',
-    'restaurant': 'Food',
-    'cafe': 'Food',
-    'grocery': 'Food',
-    'groceries': 'Food',
-    'whole foods': 'Food',
-    'trader joe': 'Food',
-    'doordash': 'Food',
-    'ubereats': 'Food',
-    'grubhub': 'Food',
-    'instacart': 'Food',
-    // Transport
-    'uber': 'Transport',
-    'lyft': 'Transport',
-    'taxi': 'Transport',
-    'bus': 'Transport',
-    'metro': 'Transport',
-    'gas': 'Transport',
-    'parking': 'Transport',
-    'train': 'Transport',
-    'flight': 'Transport',
-    'airline': 'Transport',
-    'transport': 'Transport',
-    // Shopping
-    'amazon': 'Shopping',
-    'walmart': 'Shopping',
-    'target': 'Shopping',
-    'costco': 'Shopping',
-    'shopping': 'Shopping',
-    'clothes': 'Shopping',
-    'shoes': 'Shopping',
-    'best buy': 'Shopping',
-    // Entertainment
-    'netflix': 'Entertainment',
-    'spotify': 'Entertainment',
-    'hulu': 'Entertainment',
-    'movie': 'Entertainment',
-    'cinema': 'Entertainment',
-    'gaming': 'Entertainment',
-    'game': 'Entertainment',
-    'concert': 'Entertainment',
-    'bar': 'Entertainment',
-    'drink': 'Entertainment',
-    // Health
-    'pharmacy': 'Health',
-    'cvs': 'Health',
-    'walgreens': 'Health',
-    'doctor': 'Health',
-    'gym': 'Health',
-    'hospital': 'Health',
-    'medicine': 'Health',
-    'dental': 'Health',
-    // Utilities
-    'electric': 'Utilities',
-    'electricity': 'Utilities',
-    'water': 'Utilities',
-    'internet': 'Utilities',
-    'phone': 'Utilities',
-    'utilities': 'Utilities',
-    'rent': 'Utilities',
-    'insurance': 'Utilities',
-  };
-
   static ParsedTransaction parse(String text) {
     final lower = text.toLowerCase().trim();
 
@@ -129,15 +55,12 @@ class VoiceParserService {
       }
     }
 
-    // Extract category from merchant or keywords
+    // Category from keywords; a known store name doubles as the merchant
     String? category;
-    for (final entry in _categoryKeywords.entries) {
-      if (lower.contains(entry.key)) {
-        category = entry.value;
-        // Also set merchant from keyword if not found
-        merchant ??= _capitalize(entry.key);
-        break;
-      }
+    final match = CategoryGuesser.match(lower);
+    if (match != null) {
+      category = match.$2;
+      merchant ??= _capitalize(match.$1);
     }
 
     return ParsedTransaction(
