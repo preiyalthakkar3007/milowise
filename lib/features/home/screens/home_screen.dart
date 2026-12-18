@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../shared/services/reminder_service.dart';
 import '../../../shared/services/supabase_service.dart';
 import '../../../shared/models/transaction_model.dart';
 import '../../../shared/providers/refresh_providers.dart';
@@ -107,6 +108,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       // pull-to-refresh can't farm it.
       await SupabaseService.tryAwardXp(XpReason.dailyOpen);
       await _loadChallenge();
+
+      // Push tonight's reminder to tomorrow if they've already logged
+      final loggedToday = currentTransactions.any((t) =>
+          t.date.year == now.year && t.date.month == now.month && t.date.day == now.day);
+      ReminderService.sync(loggedToday: loggedToday).ignore();
       await ref.read(profileProvider.notifier).loadProfile(user.id);
 
       if (mounted) {
