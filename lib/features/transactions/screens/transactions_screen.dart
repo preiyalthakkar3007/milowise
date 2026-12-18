@@ -70,9 +70,17 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   }
 
   Future<void> _delete(TransactionModel t) async {
-    await SupabaseService.deleteTransaction(t.id);
-    setState(() => _transactions.removeWhere((tx) => tx.id == t.id));
-    _applyFilters();
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await SupabaseService.deleteTransaction(t.id);
+      if (!mounted) return;
+      setState(() => _transactions.removeWhere((tx) => tx.id == t.id));
+      _applyFilters();
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text("Couldn't delete that one. Try again.")),
+      );
+    }
   }
 
   void _showEditSheet(TransactionModel t) {
@@ -124,12 +132,12 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: selectedCategory,
+                initialValue: selectedCategory,
                 dropdownColor: AppColors.cardBackground,
                 style: const TextStyle(color: AppColors.textPrimary),
-                decoration: InputDecoration(
+                decoration: const InputDecoration(
                   labelText: 'Category',
-                  labelStyle: const TextStyle(color: AppColors.textSecondary),
+                  labelStyle: TextStyle(color: AppColors.textSecondary),
                 ),
                 items: kCategories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
                 onChanged: (v) => setSheetState(() => selectedCategory = v ?? t.category),
@@ -138,14 +146,22 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               ElevatedButton(
                 onPressed: () async {
                   final amount = double.tryParse(amountController.text);
-                  if (amount == null) return;
-                  await SupabaseService.updateTransaction(t.id, {
-                    'amount': amount,
-                    'merchant': merchantController.text.trim(),
-                    'category': selectedCategory,
-                  });
-                  Navigator.of(ctx).pop();
-                  await _load();
+                  if (amount == null || amount <= 0) return;
+                  final navigator = Navigator.of(ctx);
+                  final messenger = ScaffoldMessenger.of(context);
+                  try {
+                    await SupabaseService.updateTransaction(t.id, {
+                      'amount': amount,
+                      'merchant': merchantController.text.trim(),
+                      'category': selectedCategory,
+                    });
+                    navigator.pop();
+                    await _load();
+                  } catch (_) {
+                    messenger.showSnackBar(
+                      const SnackBar(content: Text("Couldn't save changes. Try again.")),
+                    );
+                  }
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,

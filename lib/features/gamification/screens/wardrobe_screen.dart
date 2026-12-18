@@ -20,7 +20,7 @@ class _SkinData {
   });
 }
 
-const List<_SkinData> kSkins = [
+const List<_SkinData> _skins = [
   _SkinData(id: 0, name: 'Classic Milo', unlockCondition: 'Always unlocked', unlockKey: 'default'),
   _SkinData(id: 1, name: 'Astro Milo', unlockCondition: 'Reach Level 10', unlockKey: 'level10'),
   _SkinData(id: 2, name: 'Chef Milo', unlockCondition: '30-day streak', unlockKey: 'streak30'),
@@ -80,9 +80,9 @@ class WardrobeScreen extends ConsumerWidget {
           mainAxisSpacing: 12,
           childAspectRatio: 0.8,
         ),
-        itemCount: kSkins.length,
+        itemCount: _skins.length,
         itemBuilder: (context, i) {
-          final skin = kSkins[i];
+          final skin = _skins[i];
           final unlocked = isSkinUnlocked(skin.id);
           final equipped = currentSkinId == skin.id;
           final progress = skinProgress(skin.id);

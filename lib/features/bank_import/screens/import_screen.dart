@@ -197,7 +197,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
                 ),
                 child: Column(
                   children: [
-                    Icon(Icons.account_balance, color: AppColors.inactive, size: 28),
+                    const Icon(Icons.account_balance, color: AppColors.inactive, size: 28),
                     const SizedBox(height: 6),
                     Text(
                       'Connect Bank',
@@ -224,7 +224,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
               Column(
                 children: [
                   const SizedBox(height: 40),
-                  MiloWidget(size: 100, mood: MiloMood.excited),
+                  const MiloWidget(size: 100, mood: MiloMood.excited),
                   const SizedBox(height: 16),
                   const CircularProgressIndicator(color: AppColors.primary),
                   const SizedBox(height: 12),
@@ -331,7 +331,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
               const SizedBox(height: 24),
 
               if (_imported) ...[
-                MiloWidget(size: 100, mood: MiloMood.excited),
+                const MiloWidget(size: 100, mood: MiloMood.excited),
                 const SizedBox(height: 8),
                 Center(
                   child: MiloSpeechBubble(
