@@ -7,6 +7,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../shared/services/supabase_service.dart';
 import '../../../shared/models/transaction_model.dart';
 import '../../../shared/providers/refresh_providers.dart';
+import '../../../shared/widgets/budget_dialog.dart';
 import '../../../features/auth/providers/auth_provider.dart';
 import '../widgets/milo_widget.dart';
 import '../widgets/spend_card.dart';
@@ -178,28 +179,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                         children: [
                                           StreakBadgeWidget(
                                               streak: profile?.activeStreak ?? 0),
-                                          const SizedBox(width: 8),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 8, vertical: 4),
-                                            decoration: BoxDecoration(
-                                              color: AppColors.primary
-                                                  .withAlpha(30),
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                              border: Border.all(
-                                                  color: AppColors.primary
-                                                      .withAlpha(80)),
-                                            ),
-                                            child: Text(
-                                              'Top 8% Saver',
-                                              style: GoogleFonts.inter(
-                                                color: AppColors.primary,
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w500,
-                                              ),
-                                            ),
-                                          ),
                                         ],
                                       ),
                                     ],
@@ -207,7 +186,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 ),
                                 HomeMiloWidget(
                                   profile: profile,
-                                  budgetUsedPercent: _currentMonthTotal / 2000,
+                                  budgetUsedPercent: profile?.monthlyBudget != null
+                                      ? _currentMonthTotal / profile!.monthlyBudget!
+                                      : 0,
                                 ),
                               ],
                             ),
@@ -219,6 +200,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             previousAmount: _lastMonthTotal,
                             sparklineData: _sparklineData,
                             monthLabel: monthLabel,
+                            budget: profile?.monthlyBudget,
+                            onEditBudget: () => showBudgetDialog(
+                              context,
+                              ref,
+                              current: profile?.monthlyBudget,
+                            ),
                           ),
 
                           // Daily challenge

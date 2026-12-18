@@ -6,6 +6,7 @@ class ProfileModel {
   final int level;
   final int streak;
   final DateTime? lastLogDate;
+  final double? monthlyBudget;
   final DateTime createdAt;
 
   const ProfileModel({
@@ -16,6 +17,7 @@ class ProfileModel {
     this.level = 1,
     this.streak = 0,
     this.lastLogDate,
+    this.monthlyBudget,
     required this.createdAt,
   });
 
@@ -30,6 +32,7 @@ class ProfileModel {
       lastLogDate: json['last_log_date'] != null
           ? DateTime.parse(json['last_log_date'] as String)
           : null,
+      monthlyBudget: (json['monthly_budget'] as num?)?.toDouble(),
       createdAt: DateTime.parse(json['created_at'] as String),
     );
   }
@@ -42,6 +45,7 @@ class ProfileModel {
     'level': level,
     'streak': streak,
     'last_log_date': lastLogDate?.toIso8601String().split('T')[0],
+    'monthly_budget': monthlyBudget,
     'created_at': createdAt.toIso8601String(),
   };
 
@@ -53,6 +57,7 @@ class ProfileModel {
     int? level,
     int? streak,
     DateTime? lastLogDate,
+    double? monthlyBudget,
     DateTime? createdAt,
   }) {
     return ProfileModel(
@@ -63,6 +68,7 @@ class ProfileModel {
       level: level ?? this.level,
       streak: streak ?? this.streak,
       lastLogDate: lastLogDate ?? this.lastLogDate,
+      monthlyBudget: monthlyBudget ?? this.monthlyBudget,
       createdAt: createdAt ?? this.createdAt,
     );
   }

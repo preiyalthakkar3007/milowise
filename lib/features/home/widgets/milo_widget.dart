@@ -22,11 +22,14 @@ class HomeMiloWidget extends StatelessWidget {
 
   String get _message {
     if (milestoneHit) return "You hit a milestone! 🎉 Milo is SO proud!";
+    if (budgetUsedPercent > 1) {
+      return "We went over budget this month 😰 Let's slow down a bit.";
+    }
     if (budgetUsedPercent >= 0.9) {
       return "Uh oh... budget almost full! 😰 Be careful!";
     }
     if (budgetUsedPercent >= 0.8) {
-      return "Food budget is getting full! ⚠️";
+      return "80% of the budget is gone already ⚠️";
     }
     final streak = profile?.activeStreak ?? 0;
     if (streak >= 7) return "$streak day streak! Keep going! 🔥";
