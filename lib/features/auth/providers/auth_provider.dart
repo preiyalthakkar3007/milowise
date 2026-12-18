@@ -34,6 +34,14 @@ class ProfileNotifier extends StateNotifier<AsyncValue<ProfileModel?>> {
     }
   }
 
+  Future<void> updateMonthlyBudget(String userId, double amount) async {
+    await SupabaseService.updateProfile(userId, {'monthly_budget': amount});
+    final profile = state.valueOrNull;
+    if (profile != null) {
+      state = AsyncValue.data(profile.copyWith(monthlyBudget: amount));
+    }
+  }
+
   Future<void> refresh(String userId) async {
     await loadProfile(userId);
   }
