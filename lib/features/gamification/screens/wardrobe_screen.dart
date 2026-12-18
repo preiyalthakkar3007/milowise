@@ -35,7 +35,7 @@ class WardrobeScreen extends ConsumerWidget {
     final profileAsync = ref.watch(profileProvider);
     final profile = profileAsync.valueOrNull;
     final currentLevel = profile?.level ?? 1;
-    final currentStreak = profile?.streak ?? 0;
+    final currentStreak = profile?.activeStreak ?? 0;
     final currentSkinId = profile?.skinId ?? 0;
 
     bool isSkinUnlocked(int skinId) {

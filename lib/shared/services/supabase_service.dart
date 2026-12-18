@@ -34,22 +34,8 @@ class SupabaseService {
     return ProfileModel.fromJson(response);
   }
 
-  static Future<void> upsertProfile(ProfileModel profile) async {
-    await client.from('profiles').upsert(profile.toJson());
-  }
-
   static Future<void> updateProfile(String userId, Map<String, dynamic> updates) async {
     await client.from('profiles').update(updates).eq('id', userId);
-  }
-
-  static Future<ProfileModel> createProfile(String userId, {String? name}) async {
-    final profile = ProfileModel(
-      id: userId,
-      name: name,
-      createdAt: DateTime.now(),
-    );
-    await client.from('profiles').insert(profile.toJson());
-    return profile;
   }
 
   // ─── TRANSACTIONS ────────────────────────────────────────────────────────────
@@ -117,49 +103,55 @@ class SupabaseService {
 
   // ─── GAMIFICATION ────────────────────────────────────────────────────────────
 
-  /// Returns the new level if a level-up occurred, otherwise null.
-  static Future<int?> addXp(String userId, int xpAmount) async {
-    final profile = await getProfile(userId);
-    if (profile == null) return null;
-    final newXp = profile.xp + xpAmount;
-    final newLevel = (newXp ~/ 500) + 1;
-    await updateProfile(userId, {'xp': newXp, 'level': newLevel});
-    return newLevel > profile.level ? newLevel : null;
+  /// Awards XP on the server. Amounts and daily caps live in the award_xp
+  /// SQL function, so the app only says what happened.
+  static Future<XpResult> awardXp(XpReason reason, {int count = 1}) async {
+    final today = DateTime.now().toIso8601String().split('T')[0];
+    final rows = await client.rpc('award_xp', params: {
+      'p_reason': reason.key,
+      'p_count': count,
+      'p_local_date': today,
+    }) as List<dynamic>;
+    return XpResult.fromJson(rows.first as Map<String, dynamic>);
   }
 
-  static Future<void> updateStreak(String userId) async {
-    final profile = await getProfile(userId);
-    if (profile == null) return;
-
-    final today = DateTime.now();
-    final todayDate = DateTime(today.year, today.month, today.day);
-
-    if (profile.lastLogDate != null) {
-      final lastDate = DateTime(
-        profile.lastLogDate!.year,
-        profile.lastLogDate!.month,
-        profile.lastLogDate!.day,
-      );
-      final diff = todayDate.difference(lastDate).inDays;
-      if (diff == 0) return; // Already logged today
-      if (diff == 1) {
-        // Consecutive day
-        await updateProfile(userId, {
-          'streak': profile.streak + 1,
-          'last_log_date': todayDate.toIso8601String().split('T')[0],
-        });
-      } else {
-        // Streak broken
-        await updateProfile(userId, {
-          'streak': 1,
-          'last_log_date': todayDate.toIso8601String().split('T')[0],
-        });
-      }
-    } else {
-      await updateProfile(userId, {
-        'streak': 1,
-        'last_log_date': todayDate.toIso8601String().split('T')[0],
-      });
+  /// Same as [awardXp] but never throws. Use it right after saving an
+  /// expense, where an XP hiccup shouldn't make the save look like it failed.
+  static Future<XpResult?> tryAwardXp(XpReason reason, {int count = 1}) async {
+    try {
+      return await awardXp(reason, count: count);
+    } catch (_) {
+      return null;
     }
   }
+}
+
+enum XpReason {
+  dailyOpen('daily_open'),
+  log('log'),
+  import('import');
+
+  const XpReason(this.key);
+  final String key;
+}
+
+class XpResult {
+  final int xp;
+  final int level;
+  final int streak;
+  final bool leveledUp;
+
+  const XpResult({
+    required this.xp,
+    required this.level,
+    required this.streak,
+    required this.leveledUp,
+  });
+
+  factory XpResult.fromJson(Map<String, dynamic> json) => XpResult(
+        xp: json['xp'] as int,
+        level: json['level'] as int,
+        streak: json['streak'] as int,
+        leveledUp: json['leveled_up'] as bool,
+      );
 }

@@ -67,6 +67,17 @@ class ProfileModel {
     );
   }
 
+  /// The stored streak only resets the next time you log, so after a missed
+  /// day it would still show the old number. This is the streak as of today.
+  int get activeStreak {
+    final last = lastLogDate;
+    if (last == null) return 0;
+    final now = DateTime.now();
+    final today = DateTime.utc(now.year, now.month, now.day);
+    final lastDay = DateTime.utc(last.year, last.month, last.day);
+    return today.difference(lastDay).inDays <= 1 ? streak : 0;
+  }
+
   int get xpForNextLevel => (level * 500);
   int get xpInCurrentLevel => xp - ((level - 1) * 500);
   double get xpProgress => xpInCurrentLevel / 500.0;

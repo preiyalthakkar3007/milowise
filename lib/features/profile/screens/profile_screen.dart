@@ -98,7 +98,7 @@ class ProfileScreen extends ConsumerWidget {
               children: [
                 _StatItem(label: 'Level', value: '${profile?.level ?? 1}', icon: '⭐'),
                 _StatItem(label: 'XP', value: '${profile?.xp ?? 0}', icon: '✨'),
-                _StatItem(label: 'Streak', value: '${profile?.streak ?? 0}d', icon: '🔥'),
+                _StatItem(label: 'Streak', value: '${profile?.activeStreak ?? 0}d', icon: '🔥'),
               ],
             ),
           ),

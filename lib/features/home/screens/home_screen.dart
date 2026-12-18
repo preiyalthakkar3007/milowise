@@ -101,8 +101,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         sparkline.add(dayTotal);
       }
 
-      // Award daily login XP
-      await SupabaseService.addXp(user.id, 5);
+      // Daily check-in XP. The server only pays this out once per day, so
+      // pull-to-refresh can't farm it.
+      try {
+        await SupabaseService.awardXp(XpReason.dailyOpen);
+      } catch (_) {
+        // Not worth blocking the home screen over.
+      }
       await ref.read(profileProvider.notifier).loadProfile(user.id);
 
       if (mounted) {
@@ -170,7 +175,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                       Row(
                                         children: [
                                           StreakBadgeWidget(
-                                              streak: profile?.streak ?? 0),
+                                              streak: profile?.activeStreak ?? 0),
                                           const SizedBox(width: 8),
                                           Container(
                                             padding: const EdgeInsets.symmetric(

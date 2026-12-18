@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 import '../../../core/constants/app_colors.dart';
 import '../../../shared/widgets/milo_painter.dart';
 import '../../../shared/widgets/gradient_button.dart';
@@ -38,36 +39,53 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       return;
     }
 
+    if (!_isLogin && password.length < 8) {
+      setState(() => _error = 'Use at least 8 characters for your password');
+      return;
+    }
+
     setState(() {
       _isLoading = true;
       _error = null;
     });
 
+    final navigator = Navigator.of(context);
+    final profileNotifier = ref.read(profileProvider.notifier);
+
     try {
-      if (_isLogin) {
-        final response = await SupabaseService.signIn(email, password);
-        if (response.user != null && mounted) {
-          final profileNotifier = ref.read(profileProvider.notifier);
-          await profileNotifier.loadProfile(response.user!.id);
-          Navigator.of(context).pushReplacementNamed('/home');
+      // The profile row is created by a database trigger on sign up.
+      final response = _isLogin
+          ? await SupabaseService.signIn(email, password)
+          : await SupabaseService.signUp(email, password);
+
+      final user = response.user;
+      if (user == null || response.session == null) {
+        if (mounted) {
+          setState(() => _error = 'Check your inbox to confirm your email, then sign in.');
         }
-      } else {
-        final response = await SupabaseService.signUp(email, password);
-        if (response.user != null && mounted) {
-          await SupabaseService.createProfile(
-            response.user!.id,
-            name: email.split('@')[0],
-          );
-          final profileNotifier = ref.read(profileProvider.notifier);
-          await profileNotifier.loadProfile(response.user!.id);
-          Navigator.of(context).pushReplacementNamed('/home');
-        }
+        return;
       }
-    } catch (e) {
-      setState(() => _error = e.toString().replaceAll('Exception: ', ''));
+
+      await profileNotifier.loadProfile(user.id);
+      navigator.pushReplacementNamed('/home');
+    } on AuthException catch (e) {
+      if (mounted) setState(() => _error = _friendlyAuthError(e));
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = "Couldn't reach the server. Check your connection and try again.");
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  String _friendlyAuthError(AuthException e) {
+    final msg = e.message.toLowerCase();
+    if (msg.contains('invalid login')) return 'That email and password don\'t match.';
+    if (msg.contains('already registered')) return 'There\'s already an account with that email. Try signing in.';
+    if (msg.contains('password')) return e.message;
+    if (msg.contains('email')) return 'That email doesn\'t look right.';
+    return e.message;
   }
 
   @override

@@ -132,7 +132,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                           children: [
                             _StatChip(
                               label: 'Streak',
-                              value: '${profile?.streak ?? 0}d',
+                              value: '${profile?.activeStreak ?? 0}d',
                               icon: '🔥',
                             ),
                             const SizedBox(width: 8),
@@ -179,7 +179,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                       const SizedBox(height: 20),
 
                       // Achievement banner
-                      _buildAchievementBanner(profile?.streak ?? 0),
+                      _buildAchievementBanner(profile?.activeStreak ?? 0),
                     ],
                   ),
                 ),
