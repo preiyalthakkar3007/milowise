@@ -130,6 +130,26 @@ class SupabaseService {
     return XpResult.fromJson(rows.first as Map<String, dynamic>);
   }
 
+  // ─── SAVER LEAGUE ────────────────────────────────────────────────────────────
+
+  static Future<String> joinLeague() async =>
+      await client.rpc('join_league') as String;
+
+  static Future<String> rerollLeagueName() async =>
+      await client.rpc('reroll_league_name') as String;
+
+  static Future<void> leaveLeague() async {
+    await client.rpc('leave_league');
+  }
+
+  static Future<List<LeagueEntry>> getLeague({bool allTime = false}) async {
+    final rows = await client.rpc('get_league', params: {
+      'p_period': allTime ? 'all' : 'week',
+      'p_local_date': _today,
+    }) as List<dynamic>;
+    return rows.map((r) => LeagueEntry.fromJson(r as Map<String, dynamic>)).toList();
+  }
+
   /// Same as [awardXp] but never throws. Use it right after saving an
   /// expense, where an XP hiccup shouldn't make the save look like it failed.
   static Future<XpResult?> tryAwardXp(XpReason reason, {int count = 1}) async {
@@ -207,4 +227,28 @@ class DailyChallenge {
         return 'Log an expense today';
     }
   }
+}
+
+class LeagueEntry {
+  final int rank;
+  final String name;
+  final int xp;
+  final bool isMe;
+  final int players;
+
+  const LeagueEntry({
+    required this.rank,
+    required this.name,
+    required this.xp,
+    required this.isMe,
+    required this.players,
+  });
+
+  factory LeagueEntry.fromJson(Map<String, dynamic> json) => LeagueEntry(
+        rank: (json['rank'] as num).toInt(),
+        name: json['league_name'] as String,
+        xp: (json['xp'] as num).toInt(),
+        isMe: json['is_me'] as bool,
+        players: (json['players'] as num).toInt(),
+      );
 }
