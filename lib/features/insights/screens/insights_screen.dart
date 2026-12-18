@@ -24,6 +24,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
   bool _loading = true;
   late ConfettiController _confettiController;
   bool _confettiFired = false;
+  int? _leagueRank;
 
   @override
   void initState() {
@@ -46,9 +47,17 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
       final now = DateTime.now();
       final start = DateTime(now.year, now.month - 1, now.day);
       final txs = await SupabaseService.getTransactions(user.id, startDate: start);
+      int? rank;
+      if (ref.read(profileProvider).valueOrNull?.leagueOptIn ?? false) {
+        try {
+          final league = await SupabaseService.getLeague();
+          rank = league.where((e) => e.isMe).firstOrNull?.rank;
+        } catch (_) {}
+      }
       if (mounted) {
         setState(() {
           _transactions = txs;
+          _leagueRank = rank;
           _loading = false;
         });
         if (!_confettiFired) {
@@ -138,10 +147,14 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                               icon: '🔥',
                             ),
                             const SizedBox(width: 8),
-                            const _StatChip(
-                              label: 'Savers',
-                              value: 'Top 8%',
+                            _StatChip(
+                              label: 'League',
+                              value: _leagueRank != null ? '#$_leagueRank' : 'Join',
                               icon: '🏆',
+                              onTap: () async {
+                                await Navigator.of(context).pushNamed('/league');
+                                _load();
+                              },
                             ),
                             const SizedBox(width: 8),
                             _StatChip(
@@ -367,12 +380,21 @@ class _StatChip extends StatelessWidget {
   final String value;
   final String icon;
 
-  const _StatChip({required this.label, required this.value, required this.icon});
+  final VoidCallback? onTap;
+
+  const _StatChip({
+    required this.label,
+    required this.value,
+    required this.icon,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: Container(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
         decoration: BoxDecoration(
           color: AppColors.cardBackground,
@@ -387,6 +409,7 @@ class _StatChip extends StatelessWidget {
             Text(label, style: GoogleFonts.inter(color: AppColors.textSecondary, fontSize: 10)),
           ],
         ),
+      ),
       ),
     );
   }

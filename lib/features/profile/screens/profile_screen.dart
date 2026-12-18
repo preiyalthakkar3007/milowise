@@ -118,6 +118,17 @@ class ProfileScreen extends ConsumerWidget {
           ),
 
           _SettingsSection(
+            title: 'Community',
+            children: [
+              _SettingsTile(
+                icon: Icons.emoji_events_outlined,
+                label: 'Saver League',
+                onTap: () => Navigator.of(context).pushNamed('/league'),
+              ),
+            ],
+          ),
+
+          _SettingsSection(
             title: 'Account',
             children: [
               _SettingsTile(
