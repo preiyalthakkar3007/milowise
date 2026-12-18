@@ -10,7 +10,6 @@ import '../../../shared/services/supabase_service.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../../shared/widgets/level_up_dialog.dart';
 import '../services/csv_parser_service.dart';
-import '../services/pdf_parser_service.dart';
 
 class ImportScreen extends ConsumerStatefulWidget {
   const ImportScreen({super.key});
@@ -26,76 +25,77 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
   bool _imported = false;
   String? _error;
   String? _fileName;
+  int _skippedCredits = 0;
+  int _alreadyImported = 0;
 
   Future<void> _pickCsv() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['csv', 'txt'],
+    );
+    if (result == null || result.files.single.path == null) return;
+
     setState(() {
       _loading = true;
       _error = null;
       _parsedTransactions = [];
+      _skippedCredits = 0;
+      _alreadyImported = 0;
+      _fileName = result.files.single.name;
     });
 
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['csv'],
-    );
-
-    if (result == null || result.files.single.path == null) {
-      setState(() => _loading = false);
-      return;
-    }
-
-    final file = File(result.files.single.path!);
-    _fileName = result.files.single.name;
-
     try {
-      final transactions = await CsvParserService.parse(file);
+      final parsed = await CsvParserService.parseFile(File(result.files.single.path!));
+      final fresh = await _dropAlreadyImported(parsed.expenses);
+      if (!mounted) return;
       setState(() {
-        _parsedTransactions = transactions;
+        _parsedTransactions = fresh;
+        _skippedCredits = parsed.skippedCredits;
+        _alreadyImported = parsed.expenses.length - fresh.length;
+        _loading = false;
+        if (fresh.isEmpty) {
+          _error = parsed.expenses.isEmpty
+              ? "Didn't find any spending in that file."
+              : 'Everything in that file is already in Milowise.';
+        }
+      });
+    } on FormatException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = "${e.message}. Make sure it's the CSV download from your bank, not a PDF statement.";
         _loading = false;
       });
-    } catch (e) {
+    } catch (_) {
+      if (!mounted) return;
       setState(() {
-        _error = 'Could not parse CSV: $e';
+        _error = "Couldn't read that file. Try downloading the CSV again.";
         _loading = false;
       });
     }
   }
 
-  Future<void> _pickPdf() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-      _parsedTransactions = [];
-    });
+  /// Importing the same month twice shouldn't double count anything.
+  Future<List<ImportedTransaction>> _dropAlreadyImported(
+      List<ImportedTransaction> rows) async {
+    final user = SupabaseService.currentUser;
+    if (user == null || rows.isEmpty) return rows;
 
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['pdf'],
+    final dates = rows.map((r) => r.date).toList()..sort();
+    final existing = await SupabaseService.getTransactions(
+      user.id,
+      startDate: dates.first,
+      endDate: dates.last,
     );
-
-    if (result == null || result.files.single.path == null) {
-      setState(() => _loading = false);
-      return;
-    }
-
-    final file = File(result.files.single.path!);
-    _fileName = result.files.single.name;
-
-    try {
-      final transactions = await PdfParserService.parse(file);
-      setState(() {
-        _parsedTransactions = transactions;
-        _loading = false;
-        if (transactions.isEmpty) {
-          _error = 'No transactions found in PDF. Try importing as CSV instead.';
-        }
-      });
-    } catch (e) {
-      setState(() {
-        _error = 'Could not parse PDF: $e';
-        _loading = false;
-      });
-    }
+    final seen = existing
+        .map((t) => ImportedTransaction(
+              amount: t.amount,
+              merchant: t.merchant,
+              date: t.date,
+              category: t.category,
+            ).dedupeKey)
+        .toSet();
+    // Also collapses exact duplicates inside the file itself
+    return rows.where((r) => seen.add(r.dedupeKey)).toList();
   }
 
   Future<void> _importAll() async {
@@ -115,7 +115,11 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
         'log_method': 'import',
       }).toList();
 
-      await SupabaseService.bulkInsertTransactions(rows);
+      // Keep each request a reasonable size for big exports
+      for (var start = 0; start < rows.length; start += 200) {
+        final end = start + 200 < rows.length ? start + 200 : rows.length;
+        await SupabaseService.bulkInsertTransactions(rows.sublist(start, end));
+      }
 
       final xp = await SupabaseService.tryAwardXp(
         XpReason.import,
@@ -134,9 +138,10 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
       }
       await Future.delayed(const Duration(milliseconds: 1500));
       if (mounted) Navigator.of(context).pop(true);
-    } catch (e) {
+    } catch (_) {
+      if (!mounted) return;
       setState(() {
-        _error = 'Import failed: $e';
+        _error = "Import didn't go through. Check your connection and try again.";
         _importing = false;
       });
     }
@@ -161,64 +166,37 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Import type cards
+            // Pick a file
             if (_parsedTransactions.isEmpty && !_loading) ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: _ImportCard(
-                      title: 'Import PDF',
-                      subtitle: 'Bank statements',
-                      icon: Icons.picture_as_pdf,
-                      color: AppColors.expenseRed,
-                      onTap: _pickPdf,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _ImportCard(
-                      title: 'Import CSV',
-                      subtitle: 'Transaction exports',
-                      icon: Icons.table_chart,
-                      color: AppColors.positive,
-                      onTap: _pickCsv,
-                    ),
-                  ),
-                ],
+              _ImportCard(
+                title: 'Choose a CSV file',
+                subtitle: 'Exported from your bank or card',
+                icon: Icons.table_chart,
+                color: AppColors.positive,
+                onTap: _pickCsv,
               ),
               const SizedBox(height: 20),
-
-              // Connect bank pill
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                decoration: BoxDecoration(
-                  color: AppColors.cardBackground,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.inactive.withAlpha(60)),
-                ),
-                child: Column(
-                  children: [
-                    const Icon(Icons.account_balance, color: AppColors.inactive, size: 28),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Connect Bank',
-                      style: GoogleFonts.poppins(
-                        color: AppColors.inactive,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      'Plaid integration coming soon',
-                      style: GoogleFonts.inter(
-                        color: AppColors.inactive,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
+              Text(
+                'Where do I get one?',
+                style: GoogleFonts.poppins(
+                  color: AppColors.textPrimary,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
+              const SizedBox(height: 6),
+              Text(
+                "On your bank's website, open the account's activity, pick a date "
+                'range and look for Download or Export. Choose CSV (sometimes '
+                'called "spreadsheet" or "Excel"). Only spending gets imported; '
+                'pay, refunds and card payments are skipped.',
+                style: GoogleFonts.inter(
+                  color: AppColors.textSecondary,
+                  fontSize: 13,
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: 20),
             ],
 
             // Loading
@@ -262,12 +240,27 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
                     ),
                   ),
                   if (_fileName != null)
-                    Text(
-                      _fileName!,
-                      style: GoogleFonts.inter(color: AppColors.textSecondary, fontSize: 12),
+                    Flexible(
+                      child: Text(
+                        _fileName!,
+                        style: GoogleFonts.inter(color: AppColors.textSecondary, fontSize: 12),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                 ],
               ),
+              if (_skippedCredits > 0 || _alreadyImported > 0) ...[
+                const SizedBox(height: 4),
+                Text(
+                  [
+                    if (_skippedCredits > 0)
+                      'Skipped $_skippedCredits deposits, refunds or transfers',
+                    if (_alreadyImported > 0)
+                      '$_alreadyImported already in Milowise',
+                  ].join(' · '),
+                  style: GoogleFonts.inter(color: AppColors.textSecondary, fontSize: 12),
+                ),
+              ],
               const SizedBox(height: 12),
 
               // Table header
@@ -375,6 +368,7 @@ class _ImportCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
+        width: double.infinity,
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           color: AppColors.cardBackground,

@@ -5,7 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../shared/widgets/milo_painter.dart';
 import '../../../shared/widgets/gradient_button.dart';
-import '../../bank_import/services/csv_parser_service.dart';
+import '../../../core/utils/category_guesser.dart';
 import '../../transactions/screens/add_expense_screen.dart';
 import '../../voice_logging/widgets/parsed_chips_widget.dart';
 import '../../voice_logging/services/voice_parser_service.dart';
@@ -81,7 +81,7 @@ class _ScannerScreenState extends State<ScannerScreen>
           draft: ExpenseDraft(
             amount: result.amount,
             merchant: merchant,
-            category: merchant != null ? CsvParserService.guessCategory(merchant) : null,
+            category: merchant != null ? CategoryGuesser.guess(merchant) : null,
             date: result.date,
             logMethod: 'receipt',
           ),
@@ -219,7 +219,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                   amount: _ocrResult!.amount,
                   merchant: _ocrResult!.merchant,
                   category: _ocrResult!.merchant != null
-                      ? CsvParserService.guessCategory(_ocrResult!.merchant!)
+                      ? CategoryGuesser.guess(_ocrResult!.merchant!)
                       : 'Other',
                   rawText: _ocrResult!.rawText,
                 ),

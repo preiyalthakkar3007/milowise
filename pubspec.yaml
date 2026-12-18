@@ -26,7 +26,6 @@ dependencies:
   shared_preferences: ^2.2.3
   animated_text_kit: ^4.2.2
   confetti: ^0.7.0
-  pdfx: ^2.6.0
 
 dev_dependencies:
   flutter_test:
